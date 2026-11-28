@@ -1,0 +1,12 @@
+# SR environment for the pilot (steps 01, 02, 03, 05, check_env, run_all_test).
+# A SEPARATE venv outside the repo -- the repo's pyproject.toml / uv.lock are not touched.
+# Install torch first from the CUDA index (see WINDOWS_SETUP.md), then:
+#   uv pip install --python <sr-venv python> -r requirements-sr.txt
+# Versions are the ones the pipeline was tested with (Linux, CPU, 2026-11-28).
+spandrel==0.4.2
+safetensors==0.8.0
+einops==0.8.2
+numpy==2.5.4
+opencv-python-headless==5.1.0.95
+matplotlib==3.11.2
+pillow==13.0.0
