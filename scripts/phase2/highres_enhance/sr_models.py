@@ -486,7 +486,9 @@ class FlashVSRBackend(ExternalBackend):
         super().check_available()
         key = f"flashvsr-import:{py}"
         if key not in self._help_cache:
-            code = "import block_sparse_attn, torch; print('cuda', torch.cuda.is_available())"
+            # torch first: on Windows the extension's DLLs (c10, torch_cpu, cudart) are only found once
+            # torch has put its lib directory on the DLL search path
+            code = "import torch, block_sparse_attn; print('cuda', torch.cuda.is_available())"
             try:
                 res = subprocess.run([os.fspath(py), "-c", code], cwd=repo, capture_output=True, text=True,
                                      encoding="utf-8", errors="replace", timeout=600)
@@ -523,7 +525,10 @@ class FlashVSRBackend(ExternalBackend):
         arr = np.load(out, mmap_mode="r")
         if arr.shape[0] != n_frames:
             raise RuntimeError(f"flashvsr: returned {arr.shape[0]} frames for {n_frames}")
-        outs = [self._fit(np.asarray(arr[k]), h * 4, w * 4) for k in range(n_frames)]
+        # np.array (a copy), not np.asarray (a view): on Windows a file that is still memory-mapped cannot be
+        # replaced, and the sanity gate runs this backend twice in the same workdir
+        outs = [self._fit(np.array(arr[k]), h * 4, w * 4) for k in range(n_frames)]
+        del arr
         check_temporal_alignment(lr, outs)
         yield from outs
 
