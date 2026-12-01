@@ -1,0 +1,18 @@
+# Ablation 5 (plan §6): the two multimodal models trained V, A and AV. AV-trained models are
+# also evaluated V-only and A-only. V-only is the headline: labels are audio-derived, so
+# A-only is close to a ceiling, not a lip-reading result.
+name = "modality"
+models = ["avkt", "avhubert_lora"]
+labelings = ["lemma"]
+
+[arms.V]
+"data.modalities" = "v"
+"eval.inference_modalities" = ["v"]
+
+[arms.A]
+"data.modalities" = "a"
+"eval.inference_modalities" = ["a"]
+
+[arms.AV]
+"data.modalities" = "av"
+"eval.inference_modalities" = ["av", "v", "a"]

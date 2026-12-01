@@ -1,0 +1,14 @@
+# Model 2, strong CNN (plan §4.2): 3D stem + ResNet-18 + MS-TCN (Martinez et al. 2020).
+[model]
+stem_channels = 64
+widths = [64, 128, 256, 512]
+blocks = [2, 2, 2, 2]    # grids 22, 22, 11, 6, 3
+tcn_hidden = 256         # per kernel branch: 3 x 256 = 768 channels
+tcn_kernels = [3, 5, 7]
+tcn_layers = 4           # dilations 1, 2, 4, 8
+dropout = 0.2
+
+[train]
+batch = 64
+lr = 4e-4
+weight_decay = 1e-2

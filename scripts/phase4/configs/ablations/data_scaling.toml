@@ -1,0 +1,17 @@
+# Ablation 1 (plan §6): nested 25 < 50 < 75 < 100 % train subsets, stratified speaker x
+# class, fixed seed. Same optimiser steps for every arm (smaller sets are seen more often).
+name = "data_scaling"
+models = ["resnet_mstcn"]
+labelings = ["lemma"]
+
+[arms.p25]
+"data.train_fraction" = 0.25
+
+[arms.p50]
+"data.train_fraction" = 0.50
+
+[arms.p75]
+"data.train_fraction" = 0.75
+
+[arms.p100]
+ref = true               # = the shared ref run (W=29, 100 %, base sync, lemma)

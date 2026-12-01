@@ -1,0 +1,18 @@
+# Ablation 4 (plan §6): keep train rows with word_sync_conf >= the PER-SPEAKER quantile q
+# (speaker mix preserved; cache/sync_quantiles.json). Train only; val/test fixed. Phase 2
+# already dropped words under 2.5, so this can only TIGHTEN.
+name = "sync"
+models = ["resnet_mstcn"]
+labelings = ["lemma"]
+
+[arms.q0]
+ref = true
+
+[arms.q25]
+"data.sync_quantile" = 0.25
+
+[arms.q50]
+"data.sync_quantile" = 0.50
+
+[arms.q75]
+"data.sync_quantile" = 0.75

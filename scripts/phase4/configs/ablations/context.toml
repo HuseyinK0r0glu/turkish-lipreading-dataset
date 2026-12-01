@@ -1,0 +1,17 @@
+# Ablation 2 (plan §1.4, §6, D2): window length W; spotting uses the same W.
+# Effective padding per side ~ (W - C-bar) / 2 (C-bar from cache/core_stats.json).
+name = "context"
+models = ["resnet_mstcn"]
+labelings = ["lemma"]
+
+[arms.W19]
+"data.window" = 19
+
+[arms.W29]
+ref = true
+
+[arms.W39]
+"data.window" = 39
+
+[arms.W49]
+"data.window" = 49
