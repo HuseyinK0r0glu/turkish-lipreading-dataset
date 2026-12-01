@@ -16,7 +16,7 @@ turkish-lipreading-dataset/
 ├── uv.lock                      ← committed lockfile
 ├── pipeline2_reporter_pictures/ ← reference face photo per reporter (<slug>.jpeg)
 ├── models/                     ← YuNet (committed); MediaPipe + SyncNet weights auto-download, gitignored
-├── plans/PHASE2_PLAN.md, PHASE3_PLAN.md
+├── plans/PHASE2_PLAN.md, PHASE3_PLAN.md, PHASE4_PLAN.md
 ├── colab_run_all.ipynb          ← Colab GPU runner (self-contained reimplementation)
 ├── scripts/
 │   ├── run_all.py               ← MAIN ENTRY POINT (dispatches rows to pipeline 1 / 2)
@@ -52,6 +52,17 @@ turkish-lipreading-dataset/
 │       ├── dataset_stats.py / make_release.py ← step 7: stats tables, public metadata
 │       ├── stoplist.txt         ← classes kept out of the vocabulary
 │       └── vocab_report.py      ← classes with >= 300 TRAIN examples under a speaker split
+│   └── phase4/                  ← Phase 4 (reads data/phase3/ + crops; writes artifacts/phase4/ only)
+│       ├── run_pipeline.py      ← ENTRY POINT: audit→prep→train→embed→spot→eval→ablate→report,
+│       │                          resumable (done.json), --dry-run, --smoke-test; run_all.cmd/.sh wrap it
+│       ├── README.md            ← Windows/PowerShell commands for gates G0-G6 and the full run
+│       ├── configs/             ← TOML: base, budget_{smoke,pilot,full}, models/, ablations/
+│       ├── lipspot/             ← package: datasets/ models/ trainers/ spotting/ evaluation/
+│       │                          ablations/ utils/ stages.py; never imports Phase 2/3 code
+│       ├── tools/               ← audit_inputs (G0), bench_loader (G1), bench_models (G2),
+│       │                          extract_fbank, convert_avhubert + avhubert_golden (G4), make_smoke_fixture
+│       └── tests/               ← stdlib unittest, CPU + synthetic fixture
+├── artifacts/phase4/            ← Phase 4 outputs (gitignored): runs, checkpoints, embeddings, report/
 └── data/                        ← ALL generated; gitignored. Nothing is placed here by hand.
 ```
 
@@ -163,7 +174,8 @@ transcripts 2026-10-11). `manual_review = 1` when `confidence < 0.7`.
 | 1 — Download + Whisper ASR | Resumed 2026-10-11 (`scripts/run_more_data.cmd`): five NEW presenters for speaker/channel diversity, capped 2026-10-17 to shorten the run — ekrem_acikel (Sözcü TV, 11 rows), sinem_fistikoglu (Halk TV, 19), seda_selek (KOZA TV, first 5 of 27), irfan_degirmenci and sule_aydin (own channels, first 20 each); all done 2026-10-18 (+5,302 clips, 72,865 total), then Phase 2 again over everything into `data/phase2/`. irfan_degirmenci yields little (258 clips / 0.4 h from 20 rows, 76% sync). selcuk_tepeli (NOW, 50 rows in the CSV) was dropped after 11 episodes gave 1 clip: NOW keeps a sign-language interpreter box in every frame (~5% of frame height, above MIN_FACE_FRACTION), so invariant #3 never sees one person; exclude him from runs. Their reference photos were picked automatically (dominant face across episodes) and still need a human check. 971 older pending rows remain for later. Was paused at the 180 h mark: 1511 of 7117 rows completed (all 8 pipeline-1, 1503 of 7109 pipeline-2); `reporter_clips.csv` holds 67,563 clips / 180.0 h from 24 reporters (2026-10-09). |
 | 2 — Lip extraction + SyncNet | Run 3 done 2026-10-19 over all 72,865 clips with the fixed segments.py (0 failed): 66,912 ok / 5,720 low_sync / 233 no_words; 1,142,706 word clips and 174,653 sentence clips; crops in `data/lip_crops/` rewritten. The v1 manifests (2026-10-10) were superseded and deleted. 2026-10-19 cleanup: channel names unified (Halktv → Halk TV, SÖZCÜ Televizyonu → Sözcü TV, CNN_TURK_5N1K → CNN Türk) in `video_links.csv` and the Phase 2 manifests, and irfan_degirmenci's split-screen video with test speaker ozlem_gurses (Lp9NGIgjUFE, 20 clips) removed everywhere, its row dropped from the CSV so `reset_empty_rows.py` cannot bring it back: 72,845 clips. Progress: `scripts/phase2/phase2_status.py`. Off-screen hand check (2026-11): 100 boundary words (`word_sync_conf` just over 2.5) labelled, 97 on-screen; a second 200-word set (`data/phase2/qc/offscreen_check_2.csv`, labelled 2026-11-25) gave far below 2.5: 8 on-screen / 42 off-screen, boundary: 93 / 7, far above: 50 / 0, so `WORD_SYNC_MIN` stays 2.5 (the 0–2.5 band, 76.5% of dropped words, was not sampled; see PHASE2_PLAN top). QC montages reviewed by hand 2026-11-12. Alignment audit repeated on run 3 (`data/audit50_run3/README.md`, 50 words, automatic rules all pass). **Done 2026-11-25**; all PHASE2_PLAN §10 items closed. |
 | 3 — Dataset splits + benchmark | Code done and run 2026-11-12 on the run 3 manifests (`scripts/phase3/`, plan `plans/PHASE3_PLAN.md`); manual verification NOT done. Split by speaker: val levent_gultekin, test yilmaz_ozdil + ozlem_gurses, train 26 speakers; 1,118,242 word clips kept of 1,142,556 = 82.1 / 8.4 / 9.5 % (dropped: 8,217 track gaps, 6,617 word spans < 0.04 s, 61 without label, 9,419 `manual_review` rows in val/test; train keeps `manual_review`). The 15% per-speaker train cap removes nothing (largest: cuneyt_ozdemir 12.3%). Vocabulary (>= 300 train examples, >= 5 train speakers, no digit tokens, `stoplist.txt`): **354 surface / 496 lemma classes** — lemma is 4 short of 500 because the seven digit classes (1-6, 10) and "eee" are excluded (`--keep-digits` gives 503); 466,503 / 757,173 in-vocab word clips. Spotting pool: 14,164 val / 19,367 test sentence clips, 352 surface / 494 lemma classes with >= 5 positive test sentences; `spotting_gt/queries.csv` is the Whisper auto seed. Open: the Label Studio pass (`make_verification_set.py` → annotate → `score_kappa.py`: 5% sample, kappa, hand-corrected `spotting_gt/test_gt_verified.csv`; only a 12-item trial was rendered), then `make_release.py` again; owner decision on releasing speaker slugs as-is. Val is one speaker and test two, all personal channels with large faces (no TV studio in eval); `stats/split_search.csv` ranks alternatives. |
-| 4–5 — Models + release | Not started |
+| 4 — Baselines + spotting + ablations | **Implemented 2026-12-01, NOT RUN.** `scripts/phase4/` builds all of `plans/PHASE4_PLAN.md`: the five models (conv3d_bigru, resnet_mstcn, swinlip, avkt, avhubert_lora with in-tree LoRA and a fairseq-free AV-HuBERT Large port), resumable training, sliding-window spotting with persisted embeddings/logits, `--gt auto\|verified\|verified-only` re-scoring with zero model calls, null baselines, bootstrap CIs, the 19-run ablation matrix, report. Verified only on a Linux CPU box: unit tests + `--smoke-test` on a synthetic fixture (`data/` empty there). No real-data number exists. Next, on the Windows GPU box: gates G0-G6 (`scripts/phase4/README.md`), then `uv run python scripts/phase4/run_pipeline.py --stage all --budget full` (~121 GPU-h by the plan's conservative estimate; `--dry-run` prints the bill). Deviations (AVKT head, SwinLip stem) are listed at the end of the plan. Weights from AV-HuBERT go to `models/avhubert/` (gitignored, never redistributed). |
+| 5 — Release | Not started |
 
 Vocabulary (`vocab_report.py`, val levent_gultekin, test yilmaz_ozdil + ozlem_gurses): classes with
 >= 300 train examples went from 342 surface / 482 lemma (v1, 2026-10-11) to 367 surface / 507 lemma
