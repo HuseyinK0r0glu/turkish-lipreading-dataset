@@ -1,0 +1,22 @@
+# Gate G3 pilot: real data, real models, two short epochs (plan §7.3).
+#   uv run python scripts/phase4/run_pipeline.py --budget pilot --model resnet_mstcn --label lemma
+name = "pilot"
+
+[all.train]
+val_max_samples = 5_000
+
+[all.spot]
+bootstrap = 200
+
+[samples]
+default = 400_000            # 2 epochs of 200k
+
+[ablation_samples]
+default = 200_000
+
+[estimate_clips_per_s]
+conv3d_bigru = 700
+resnet_mstcn = 220
+swinlip = 200
+avkt = 200
+avhubert_lora = 150

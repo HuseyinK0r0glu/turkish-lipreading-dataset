@@ -1,0 +1,22 @@
+# The real run (plan §4.2 compute table, §6): budgets in training SAMPLES.
+name = "full"
+
+[samples]
+conv3d_bigru = 6_000_000
+resnet_mstcn = 5_000_000
+swinlip = 5_000_000
+avkt = 5_000_000
+avhubert_lora = 2_000_000
+
+[ablation_samples]           # compute-matched arms: same optimiser steps for every arm
+default = 3_000_000
+avhubert_lora = 1_500_000
+
+# Conservative clips/s used by --dry-run until tools/bench_models.py (gate G2) writes
+# artifacts/phase4/cache/bench_models.json.
+[estimate_clips_per_s]
+conv3d_bigru = 700
+resnet_mstcn = 220
+swinlip = 200
+avkt = 200
+avhubert_lora = 150

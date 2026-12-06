@@ -1,0 +1,78 @@
+# Phase 4 defaults (plans/PHASE4_PLAN.md §1.4, §4.1, §5). Merged in this order:
+# base -> models/<model>.toml -> budget_<name>.toml -> ablation arm -> CLI.
+# Everything except [runtime] is part of the config hash a checkpoint is tied to.
+
+[data]
+window = 29              # W frames centred on the word-core midpoint (D2: 19/29/39/49)
+jitter = 2               # train-time centre jitter, +- frames (half the spotting stride)
+backend = "npz"          # npz only; shards (repack_crops.py) are the optional G1 fallback
+modalities = "v"         # training modalities: v | a | av
+train_fraction = 1.0     # ablation 1: nested 25 < 50 < 75 % subsets, speaker x class strata
+sync_quantile = 0.0      # ablation 4: keep train rows >= this per-speaker word_sync_conf quantile
+background = false       # D8: out-of-vocabulary words are not a background class
+
+[norm]                   # fallback only; release/norm_stats.json or cache/norm.json win
+mean = 0.4
+std = 0.2
+sample_npz = 2000        # train npz files for cache/norm.json (make_release.py recipe)
+
+[train]
+seed = 2026
+samples = 5_000_000      # budget in SAMPLES (compute-matched arms); budget files set it
+epoch_samples = 200_000  # steps_per_epoch = epoch_samples // batch (drop_last)
+batch = 64
+accum = 1
+lr = 4e-4
+head_lr = 0.0            # 0 = same as lr (AV-HuBERT: 1e-3 for the head)
+weight_decay = 0.01
+warmup_frac = 0.05       # linear warm-up, then cosine to min_lr
+min_lr = 1e-6
+label_smoothing = 0.1
+grad_clip = 5.0
+precision = "bf16"       # bf16 | fp16 | fp32; autocast on CUDA only (CPU runs fp32)
+ema_decay = 0.999
+class_alpha = 0.5        # P(class) ~ n_c ** alpha, uniform within class ("class-sqrt")
+val_max_samples = 20_000 # per-epoch val subset (seeded); final eval uses all of val/test
+modality_drop_audio = 0.25   # AV training: per batch, never both
+modality_drop_video = 0.25
+branch_loss_weight = 0.5     # AVKT: CE(fused) + w * (CE_v + CE_a), each masked
+
+[augment]                # on the GPU, per batch, from a per-step generator
+pad = 4                  # reflect-pad, then random crop back to 88
+flip_p = 0.5
+brightness = 0.2
+contrast = 0.2
+time_masks = 2
+time_mask_max = 5
+
+[eval]
+inference_modalities = ["v"]
+
+[spot]
+stride = 4
+score_types = ["cosine", "softmax", "logit"]
+decode_modes = ["class_median", "peak_fwhm"]
+nms_radii = [4, 8, 12]
+score_norm = "zneg"      # zneg | none
+taus = [0.25, 0.5, 0.75]
+hit_radii = [4, 8]
+bootstrap = 1000
+seed = 2026
+null_repeats = 5
+threshold_grid = 400
+
+[ablation]
+ref_seeds = [2026, 2027, 2028]
+
+[runtime]                # NOT hashed: may change between a crash and its resume
+device = "auto"
+num_workers = -1         # -1 = cores - 2, at most 12
+eval_workers = -1        # inference loaders; -1 = same as num_workers
+prefetch_factor = 4
+snapshot_every_min = 10
+log_every = 50
+eval_batch = 256
+keep_step_ckpts = 2
+step_ckpt_every = 0      # optimiser steps between step_<n>.pt (0 = off)
+cudnn_benchmark = true   # training only; off for sentence inference
+tf32 = true

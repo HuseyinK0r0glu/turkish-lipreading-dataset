@@ -1,0 +1,19 @@
+# Model 3, SwinLip-style encoder from scratch (plan §4.2) + the MS-TCN head of model 2.
+[model]
+stem_channels = 32       # 3D stem without max-pool: 44x44, then 2x2 patch-embed -> 22x22
+dims = [64, 128, 256]
+depths = [2, 2, 4]
+heads = [2, 4, 8]
+windows = [11, 11, 6]    # 22x22 in 2x2 windows; 11x11 and 6x6 in one window each
+shift = 5                # stage 1 only, alternate blocks
+drop_path = 0.1
+tcn_hidden = 256
+tcn_kernels = [3, 5, 7]
+tcn_layers = 4
+dropout = 0.2
+
+[train]
+batch = 64
+lr = 4e-4
+weight_decay = 0.05
+warmup_frac = 0.10

@@ -1,0 +1,24 @@
+# Model 4, AV keyword transformer, "-style", from scratch (plan §4.2; deviations in the plan).
+[model]
+head = "class_queries"   # plan §4.2 (default) | "cls_token": the paper's CLS + MLP + Linear(2K,K)
+positions = "sinusoidal" # | "none" (the paper mentions no positional encoding)
+stem_channels = 64
+widths = [64, 128, 256, 512]
+blocks = [2, 2, 2, 2]
+d_model = 256
+heads = 4
+ffn = 1024
+layers = 4               # per branch
+dropout = 0.1
+audio_dim = 104
+
+[data]
+modalities = "av"
+
+[train]
+batch = 64
+lr = 3e-4
+weight_decay = 0.05
+
+[eval]
+inference_modalities = ["av", "v", "a"]   # V-only is the headline (labels are audio-derived)

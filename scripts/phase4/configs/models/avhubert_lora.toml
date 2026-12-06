@@ -1,0 +1,41 @@
+# Model 5, upper bound (plan §4.2, D11): official AV-HuBERT Large, frozen, + LoRA.
+# Weights: tools/convert_avhubert.py writes models/avhubert/<name>.pt + <name>.json from the
+# official checkpoint (custom licence: never redistributed).
+[model]
+checkpoint = "models/avhubert/large_vox_iter5.pt"   # converted state_dict (repo-relative)
+allow_random_init = false    # smoke test only
+layers = 24
+dim = 1024
+ffn = 4096
+heads = 16
+pos_conv = 128
+pos_conv_groups = 16
+stem_channels = 64
+widths = [64, 128, 256, 512]
+blocks = [2, 2, 2, 2]
+audio_dim = 104
+lora_r = 16
+lora_alpha = 32
+lora_dropout = 0.05
+lora_targets = ["q_proj", "v_proj", "out_proj", "fc1", "fc2"]
+unfreeze_layer_norms = true
+unfreeze_frontend_last_stage = false
+dropout = 0.1
+
+[norm]                       # AV-HuBERT pretraining constants (checked at conversion)
+use_model_norm = true
+mean = 0.421
+std = 0.165
+
+[data]
+modalities = "av"
+
+[train]
+batch = 32
+accum = 2
+lr = 3e-4                    # LoRA
+head_lr = 1e-3
+weight_decay = 0.0
+
+[eval]
+inference_modalities = ["av", "v", "a"]
