@@ -13,7 +13,7 @@
 
 Phases 1-3 produced 72,845 solo-presenter clips, 88x88 grayscale lip crops, Whisper word
 timings, and a speaker-disjoint benchmark (val `levent_gultekin`, test `yilmaz_ozdil` +
-`ozlem_gurses`, 26 train speakers; 354 surface / 496 lemma classes; 14,164 val / 19,367 test
+`ozlem_gurses`, 26 train speakers; 334 surface / 479 lemma classes; 14,164 val / 19,208 test
 sentence clips with an auto-seeded spotting ground truth). Phase 4 (project plan, months 6-10)
 trains five baselines on the word clips (Stage A), turns each into a keyword spotter over
 sentence clips (Stage B), and runs five ablations (Stage C).
@@ -62,7 +62,7 @@ Constraints that shape every decision:
 Per-class train counts (min/median/max), **train/val/test row counts** (CLAUDE.md's 383k/621k are
 only 82.1% of the all-split in-vocab totals, not measured), core-length distribution (median
 expected ~10-13, not 9), `release/norm_stats.json` existence, free disk, CPU cores, mp4
-availability. G0 aborts if classes != 354/496 or the `splits.json` input sha256 differs from the
+availability. G0 aborts if classes != 334/479 or the `splits.json` input sha256 differs from the
 current `word_clips.csv`.
 
 ### 1.3 Data interface contract (`lipspot.datasets`)
@@ -230,8 +230,8 @@ deleted).
 ### 4.1 Shared
 
 * **Interface:** `LipModel.forward(video, audio=None) -> ModelOutput(logits (B,K), embedding
-  (B,D) = F.normalize(pooled), extras)`; `models.build(name, cfg, n_classes)`; K=496 lemma /
-  354 surface.
+  (B,D) = F.normalize(pooled), extras)`; `models.build(name, cfg, n_classes)`; K=479 lemma /
+  334 surface.
 * **Input pipeline (GPU):** loader ships pinned uint8 `(B,W,88,88)`; on the GPU, per-sample: reflect-
   pad 4 + random crop 88, horizontal flip p=0.5, brightness/contrast ±20%, up to 2 time-masks of
   ≤5 frames (mean-filled); train centre jitter ±2 frames is applied at the loader. Then
@@ -281,8 +281,8 @@ Notes and deviations (all recorded in the report):
 * **AVKT native path memory:** stage A2 (optional, after G3) fine-tunes the transformers/queries on
   train sentences with multi-label BCE, front-ends frozen under `no_grad`, ≤16 sentences/batch
   (bs64 × 125 frames through ResNet-18 would not fit in 16 GB).
-* **Schedule default (D9, confirmed):** **both labelings for all five models** (lemma 496 and
-  surface 354). `--label lemma` or `--label surface` restricts a run when GPU time is short.
+* **Schedule default (D9, confirmed):** **both labelings for all five models** (lemma 479 and
+  surface 334). `--label lemma` or `--label surface` restricts a run when GPU time is short.
 * **Compute (conservative; `bench_models.py`, G2, replaces these).** ResNet-18 at 88² with the 3D
   stem ≈ 0.31 GMAC/frame ≈ 54 GFLOPs per training sample at W=29 → ~220 clips/s at ~12 TFLOPs
   effective. Budgets in samples, hours at the conservative rate:
@@ -383,7 +383,7 @@ seeds** and tables show the seed range plus a paired bootstrap, not a 3-sample S
 |---|---|---|---|---|
 | 1 | Data scaling | 25 / 50 / 75 / 100% | nested subsets (25⊂50⊂75), stratified speaker × class, fixed seed; optional `axis=speakers` | 3 |
 | 2 | Context window | W ∈ {19, 29(ref), 39, 49}; spotting uses the same W | §1.4; also on the fully-valid subset and by core-length bin; optional literal `boundary_pad` P ∈ {5,10,15,20} | 3 (+4 opt.) |
-| 3 | Label granularity | 354 surface vs 496 lemma | surface `ref`; native, shared-clip and lemma-space tables | 1 |
+| 3 | Label granularity | 334 surface vs 479 lemma | surface `ref`; native, shared-clip and lemma-space tables | 1 |
 | 4 | SyncNet strictness | keep train rows with `word_sync_conf ≥` the **per-speaker** quantile q ∈ {0 (base 2.5), .25, .50, .75} → ~100/75/50/25% of clips with speaker mix preserved (`sync_quantiles.json`) | train-only filter; val/test fixed; same sizes as ablation 1, so the scaling curve is a composition-matched control; clip-level `syncnet_score` as covariate; **can only tighten** | 3 |
 | 5 | Modality | AVKT and AV-HuBERT: `V`, `A`, `AV` | `modalities` flag; AV models also evaluated with V-only and A-only inference; **V-only is the headline** (A-only ≈ ceiling because labels are audio-derived) | AVKT 3, AV-HuBERT 3 |
 
@@ -445,10 +445,10 @@ tree and Top-1 > 0.9 on the planted-pattern fixture. Target < 10 min on CPU.
 
 | Gate | Check | Pass criterion |
 |---|---|---|
-| G0 audit | `tools/audit_inputs.py` | 354/496 classes; manifest sha256 matches `splits.json`; sampled `npz_path`s exist; core-span invariant ≥ 99.9%; prints counts, `C̄`, disk, cores, mp4 coverage |
+| G0 audit | `tools/audit_inputs.py` | 334/479 classes; manifest sha256 matches `splits.json`; sampled `npz_path`s exist; core-span invariant ≥ 99.9%; prints counts, `C̄`, disk, cores, mp4 coverage |
 | G1 loader | `bench_loader.py` (spawn workers, real npz) | sustains ≥ 1.2× the slowest GPU-bound model (and ≥ 400/s); #1 is allowed to be loader-bound; else build shards |
 | G2 models | `bench_models.py` + overfit-256 | each model ≥ 98% train acc on 256 clips in ≤ 300 steps; throughput table replaces §4.2 estimates |
-| G3 pilot | `--budget pilot`, `resnet_mstcn` lemma, all stages | Top-1 clearly above chance (1/496) and rising; spotting AP above the null baselines; all artifacts written |
+| G3 pilot | `--budget pilot`, `resnet_mstcn` lemma, all stages | Top-1 clearly above chance (1/479) and rising; spotting AP above the null baselines; all artifacts written |
 | G4 AV-HuBERT | `convert_avhubert.py` + golden parity | strict load; parity ≤ 1e-3 vs fairseq reference |
 | G5 resume | SIGINT mid-epoch, restart | same sample stream; loss continues within noise |
 | G6 GT swap | `--stage eval --gt verified` | runs with no model inference; metrics tagged with the new `gt_tag` |
