@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+import logging
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -503,15 +504,65 @@ class FlashVSRBackend(ExternalBackend):
         if "cuda True" not in self._help_cache[key]:
             raise ModelUnavailable(f"flashvsr: torch in {py} does not see CUDA")
 
+    # The driver keeps the whole clip (input on the GPU, output as float32 on the CPU), so a 1116-frame clip at
+    # x4 needs ~25 GB of RAM and took the machine down. Long clips go through in windows; each window after
+    # the first starts CHUNK_OVERLAP frames early and those frames are dropped (they have no left context).
+    CHUNK_FRAMES = 65
+    CHUNK_OVERLAP = 8
+
     def upscale_stream(self, frames, n_frames, workdir):
-        repo, py = self.paths()
         lr = list(frames)
         if len(lr) != n_frames:
             raise RuntimeError(f"flashvsr: got {len(lr)} input frames, expected {n_frames}")
         h, w = lr[0].shape[:2]
+        # kept frames of every window go to disk, not into one list: a 1116-frame clip at x4 is ~6 GB of uint8
+        keep_files, total, start = [], 0, 0
+        while start < n_frames:
+            lo = max(0, start - self.CHUNK_OVERLAP)
+            hi = min(n_frames, start + self.CHUNK_FRAMES)
+            part = self._run_adaptive(lr[lo:hi], h, w, workdir)
+            kept = part[start - lo:]
+            if not keep_files:
+                check_temporal_alignment(lr[:len(kept)], kept)
+            f = guard().check(workdir / f"flashvsr_keep_{len(keep_files)}.npy")
+            np.save(f, np.stack(kept))
+            keep_files.append(f)
+            total += len(kept)
+            start = hi
+            del part, kept
+        if total != n_frames:
+            raise RuntimeError(f"flashvsr: stitched {total} frames for {n_frames}")
+        for f in keep_files:
+            arr = np.load(f, mmap_mode="r")
+            for k in range(arr.shape[0]):
+                yield np.array(arr[k])
+            del arr
+
+    MIN_WINDOW = 17     # below this a failed window is a real failure, not a memory problem
+
+    def _run_adaptive(self, lr, h, w, workdir):
+        """One window; when the driver dies (a wide ROI at x4 can overflow the GPU) split it in two, overlapping
+        by CHUNK_OVERLAP frames, and stitch."""
+        try:
+            return self._run_window(lr, h, w, workdir)
+        except RuntimeError as exc:
+            n = len(lr)
+            if n < 2 * self.MIN_WINDOW:
+                raise
+            logging.getLogger("hre.sr_models").warning(f"flashvsr: window of {n} frames failed ({str(exc)[:80]!r}); retrying as two halves")
+            mid = n // 2
+            first = self._run_adaptive(lr[:mid + self.CHUNK_OVERLAP], h, w, workdir)[:mid]
+            second = self._run_adaptive(lr[mid - self.CHUNK_OVERLAP:], h, w, workdir)[self.CHUNK_OVERLAP:]
+            return first + second
+
+    def _run_window(self, lr, h, w, workdir):
+        repo, py = self.paths()
+        n_frames = len(lr)
         inp, out = workdir / "flashvsr_in.npy", workdir / "flashvsr_out.npy"
         np.save(guard().check(inp), np.stack(lr))
         guard().check(out)
+        if out.exists():
+            out.unlink()
         # Run a copy from the scratch folder: launched from this package's folder, Python would put it on
         # sys.path and our common.py / video.py could shadow modules FlashVSR imports.
         driver = guard().check(workdir / "flashvsr_driver.py")
@@ -529,8 +580,7 @@ class FlashVSRBackend(ExternalBackend):
         # replaced, and the sanity gate runs this backend twice in the same workdir
         outs = [self._fit(np.array(arr[k]), h * 4, w * 4) for k in range(n_frames)]
         del arr
-        check_temporal_alignment(lr, outs)
-        yield from outs
+        return outs
 
 
 # --------------------------------------------------------------------------- registry
