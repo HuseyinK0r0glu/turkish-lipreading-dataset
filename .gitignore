@@ -12,3 +12,7 @@ cookies.txt
 # Phase 2 model weights - downloaded on first use (syncnet_v2.model is 54 MB)
 models/face_landmarker.task
 models/syncnet_v2.model
+# Phase 4: checkpoints, embeddings, caches, reports (never committed; LIPSPOT_ARTIFACTS moves it)
+artifacts/
+# AV-HuBERT weights (official licence, never redistributed) and their converted copies
+models/avhubert/

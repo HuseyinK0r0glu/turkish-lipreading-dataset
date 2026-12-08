@@ -1,0 +1,12 @@
+# Model 1, lower bound (plan §4.2): Conv3d stem + 3 BasicBlocks + 2-layer BiGRU.
+[model]
+stem_channels = 32
+widths = [64, 128, 256]  # one BasicBlock each, stride 2: grids 22 -> 11 -> 6 -> 3
+gru_hidden = 256
+gru_layers = 2
+dropout = 0.2
+
+[train]
+batch = 128
+lr = 1e-3
+weight_decay = 1e-2
