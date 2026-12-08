@@ -1,4 +1,4 @@
-# Ablation 3 (plan §6): 354 surface vs 496 lemma classes. Compared natively, on the clips
+# Ablation 3 (plan §6): 334 surface vs 479 lemma classes. Compared natively, on the clips
 # in vocabulary under both labelings, and in lemma space (surface -> lemma mapping).
 name = "label"
 models = ["resnet_mstcn"]

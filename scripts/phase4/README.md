@@ -95,10 +95,10 @@ downloaded here.
 
 | Gate | Command | Pass |
 |---|---|---|
-| G0 audit | `uv run python scripts/phase4/tools/audit_inputs.py` | 354 / 496 classes; `splits.json` sha256 = current `word_clips.csv`; sampled npz exist; core-span invariant >= 99.9 %. Prints counts, C-bar, disk, cores, mp4 coverage |
+| G0 audit | `uv run python scripts/phase4/tools/audit_inputs.py` | 334 / 479 classes; `splits.json` sha256 = current `word_clips.csv`; sampled npz exist; core-span invariant >= 99.9 %. Prints counts, C-bar, disk, cores, mp4 coverage |
 | G1 loader | `uv run python scripts/phase4/tools/bench_loader.py --workers 4 8 12` (add `--audio` after prep for AV) | best >= max(400, 1.2 x slowest GPU-bound model) samples/s |
 | G2 models | `uv run python scripts/phase4/tools/bench_models.py` | each model >= 98 % train acc on 256 clips within 300 steps; writes `cache/bench_models.json` (used by G1 and `--dry-run`) |
-| G3 pilot | `uv run python scripts/phase4/run_pipeline.py --budget pilot --model resnet_mstcn --label lemma` | word Top-1 clearly above 1/496 and rising (`metrics/val_log.jsonl`); spotting macro AP above both null baselines (`report/tables/spotting_auto.csv`); all artifacts written |
+| G3 pilot | `uv run python scripts/phase4/run_pipeline.py --budget pilot --model resnet_mstcn --label lemma` | word Top-1 clearly above 1/479 and rising (`metrics/val_log.jsonl`); spotting macro AP above both null baselines (`report/tables/spotting_auto.csv`); all artifacts written |
 | G4 AV-HuBERT | see below | strict load; parity <= 1e-3 vs the fairseq reference |
 | G5 resume | start G3 (or any run), press Ctrl+C mid-epoch, re-run the same command | `checkpoint (stop requested)` logged, exit 130; the restart logs `resumed from last.pt: epoch e step s`; `train_log.jsonl` continues within noise |
 | G6 GT swap | `uv run python scripts/phase4/run_pipeline.py --stage eval --gt verified` then `--stage report` | runs without any model inference (`"model_calls": 0` in `spotting/metrics_verified.json`); tables tagged `verified` |

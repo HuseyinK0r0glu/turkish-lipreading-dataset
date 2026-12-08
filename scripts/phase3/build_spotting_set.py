@@ -94,6 +94,10 @@ def main():
     test_channels = set(info["channels"]["test"])
     leaked = (sent.split == "train") & sent.channel.isin(test_channels)
     sent.loc[leaked, "split"] = "dropped"
+    min_face = info["parameters"].get("min_face_px", 0)
+    small = pd.to_numeric(sent.face_height_px, errors="coerce") < min_face
+    rep(f"  sentences with face_height_px < {min_face:g}: {int(small.sum()):,} (left out)")
+    sent = sent[~small]
     empty = sent.n_words.astype(int) == 0
     rep(f"  sentences without words: {int(empty.sum()):,} (left out)")
     sent = sent[~empty]

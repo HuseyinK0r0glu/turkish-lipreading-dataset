@@ -39,6 +39,7 @@ DEFAULTS = dict(
     require_track_ok=True,      # padded span free of tracking gaps
     min_frames=9,               # item length incl. padding; clip-edge words are shorter
     min_word_sec=0.04,          # Whisper spans under one frame are collapsed alignments
+    min_face_px=100,            # SR pilot (2026-12): the <100 px tier (3.8% of hours) is dropped
     eval_drop_manual_review=True,   # ASR confidence < 0.7 stays out of val/test, kept in train
     cap_share=0.15,             # no train speaker above this share of the train rows
     min_train=300,              # train examples a class needs
@@ -208,6 +209,8 @@ def main():
     ap.add_argument("--keep-track-gaps", action="store_true", help="do not require track_ok == 1")
     ap.add_argument("--min-frames", type=int, default=d["min_frames"])
     ap.add_argument("--min-word-sec", type=float, default=d["min_word_sec"])
+    ap.add_argument("--min-face-px", type=float, default=d["min_face_px"],
+                    help="drop clips whose face_height_px is below this (empty = kept; 0 = off)")
     ap.add_argument("--keep-manual-review-in-eval", action="store_true",
                     help="keep manual_review == 1 rows in val/test")
     ap.add_argument("--cap-share", type=float, default=d["cap_share"],
@@ -244,6 +247,8 @@ def main():
         ("track_gap", (df.track_ok != "1") & (not args.keep_track_gaps), "track_ok != 1"),
         ("too_few_frames", n_frames < args.min_frames, f"n_frames < {args.min_frames}"),
         ("word_too_short", dur < args.min_word_sec, f"word span < {args.min_word_sec} s"),
+        ("small_face", pd.to_numeric(df.face_height_px, errors="coerce") < args.min_face_px,
+         f"face_height_px < {args.min_face_px:g}"),
     ]
     rep("\nQuality filter (rows each rule would remove on its own):")
     for why, mask, text in rules:
@@ -382,6 +387,7 @@ def main():
         "parameters": {
             "seed": args.seed, "require_track_ok": not args.keep_track_gaps,
             "min_frames": args.min_frames, "min_word_sec": args.min_word_sec,
+            "min_face_px": args.min_face_px,
             "eval_drop_manual_review": not args.keep_manual_review_in_eval,
             "cap_share": args.cap_share, "min_train": args.min_train,
             "min_speakers": args.min_speakers, "keep_digits": args.keep_digits,

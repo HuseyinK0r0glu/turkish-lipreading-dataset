@@ -111,7 +111,7 @@ def _params(run) -> int:
         return 325_000_000
     key = (run.model, str(run.cfg["model"]))
     if key not in _PARAMS:
-        _PARAMS[key] = models.count_parameters(models.build(run.model, run.cfg, 496))["total"]
+        _PARAMS[key] = models.count_parameters(models.build(run.model, run.cfg, 479))["total"]
     return _PARAMS[key]
 
 

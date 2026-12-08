@@ -1,7 +1,7 @@
 """Gate G0: audit the Phase 2/3 inputs before anything trains (plan §1.2, §7.3).
 
 Checks, and aborts (exit 2) when one fails:
-  * vocab_surface.csv / vocab_lemma.csv have the expected class counts (354 / 496);
+  * vocab_surface.csv / vocab_lemma.csv have the expected class counts (334 / 479);
   * splits.json's input sha256 equals the current data/phase2/word_clips.csv;
   * a seeded sample of npz_paths exists;
   * the core-span invariant (lipspot.contract) holds on >= 99.9% of word rows, and
@@ -13,7 +13,7 @@ longer than each W, mp4 (audio) coverage, whether release/norm_stats.json exists
 spotting GT counts, free disk, CPU cores, RAM and the GPU.
 
     uv run python scripts/phase4/tools/audit_inputs.py
-    uv run python scripts/phase4/tools/audit_inputs.py --sample 2000 --expect surface=354 lemma=496
+    uv run python scripts/phase4/tools/audit_inputs.py --sample 2000 --expect surface=334 lemma=479
 """
 import argparse
 import sys
@@ -29,7 +29,7 @@ from lipspot.utils import hardware  # noqa: E402
 from lipspot.utils.atomic import sha256_file, write_json  # noqa: E402
 from lipspot.utils.logging import Report, utf8_stdout  # noqa: E402
 
-DEFAULT_EXPECT = {"surface": 354, "lemma": 496}
+DEFAULT_EXPECT = {"surface": 334, "lemma": 479}
 WINDOWS = (19, 29, 39, 49)
 INVARIANT_MIN = 0.999
 
@@ -218,7 +218,7 @@ def run(expect=None, sample=1000, seed=2026, rep=None, write=True) -> dict:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--expect", nargs="*", help="labeling=count, default surface=354 lemma=496")
+    ap.add_argument("--expect", nargs="*", help="labeling=count, default surface=334 lemma=479")
     ap.add_argument("--sample", type=int, default=1000, help="npz files to open")
     ap.add_argument("--seed", type=int, default=2026)
     args = ap.parse_args()
