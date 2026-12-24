@@ -23,7 +23,7 @@ around the word, already shifted by the audio/video offset.
 Speaker names are not released: speakers, channels and source clips get random ids
 (spk07, ch12, spk07_000123) in every file, including clip_id and npz_path. The mapping
 back is written to data/phase3/release_private/id_map.json, which must stay private and
-is reused on re-runs; the crops have to be renamed by it before they are distributed.
+is reused on re-runs; export_crops.py uses it to lay out the crops under the same ids.
 
     uv run python scripts/phase3/make_release.py
     uv run python scripts/phase3/make_release.py --norm-sample 0     # skip the crop statistics
@@ -304,7 +304,7 @@ def main():
     rep(f"\nrelease/: {sum(1 for p in rel.rglob('*') if p.is_file())} files, "
         f"{size / 1e6:.0f} MB, no media files")
     rep("speaker, channel and source-clip names replaced by random ids; keep "
-        "release_private/ private and rename the crops by it before distributing them")
+        "release_private/ private and run export_crops.py for the matching crops")
     rep.save(p3 / "stats" / "release_report.txt")
 
 

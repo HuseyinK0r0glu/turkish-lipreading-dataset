@@ -437,6 +437,7 @@ uv run python scripts/phase3/dataset_stats.py           # stats/*.csv
 uv run python scripts/phase3/make_verification_set.py   # 5% sample + previews (long; resumable)
 uv run python scripts/phase3/score_kappa.py             # after annotation
 uv run python scripts/phase3/make_release.py            # release/ (metadata only)
+uv run python scripts/phase3/export_crops.py            # lip_crops/ under the release ids
 ```
 
 `build_splits.py` splits **by speaker**; the default is val `levent_gultekin`, test
@@ -451,6 +452,11 @@ column and gains `label_surface`, `label_lemma`, `split`, `in_vocab_surface`,
 `data/phase3/verification/media/` and writes Label Studio task files; the steps are in
 `data/phase3/verification/README.md`. The previews are internal: `make_release.py`
 copies metadata only and asserts that no media file is in `release/`.
+
+Speaker names are not released: speakers, channels and source clips get random ids. The
+mapping (`data/phase3/release_private/id_map.json`) stays private and needs a backup.
+`export_crops.py` hard-links the released crops under the same ids into
+`data/phase3/lip_crops/`, which is distributed next to `release/`.
 
 ### Annotation agreement (word verdicts)
 
