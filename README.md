@@ -451,3 +451,25 @@ column and gains `label_surface`, `label_lemma`, `split`, `in_vocab_surface`,
 `data/phase3/verification/media/` and writes Label Studio task files; the steps are in
 `data/phase3/verification/README.md`. The previews are internal: `make_release.py`
 copies metadata only and asserts that no media file is in `release/`.
+
+### Annotation agreement (word verdicts)
+
+On the 144 words labelled by both annotator A and annotator B (who they are:
+`data/phase3/verification/README.md`):
+
+| Measure | Value |
+|---|---|
+| Raw agreement | 0.944 (136 / 144) |
+| Cohen's kappa | 0.537 |
+| Gwet's AC1 | 0.942 |
+
+`correct` makes up 93.8% of the 288 labels. With such a skewed distribution kappa's
+chance agreement is very high, which pulls kappa down although raw agreement is high;
+AC1 is much less sensitive to this, so report both.
+
+AC1 = (pa − pe) / (1 − pe), with pe = Σ πk(1 − πk) / (K − 1), where pa is the raw
+agreement, πk the share of verdict k over both annotators and K the number of verdicts.
+K = 4 here (the verdicts that occur on the shared words); counting all five offered
+verdicts (`offscreen` never occurs) gives 0.943. `score_kappa.py` writes all three
+measures to `verification/kappa.txt`. No sentence was labelled by both annotators, so
+there is no sentence agreement.

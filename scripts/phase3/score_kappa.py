@@ -3,8 +3,9 @@
 Reads the Label Studio JSON exports (the full "JSON" format, not JSON-MIN) from
 data/phase3/verification/exports/ and writes:
 
-  verification/kappa.txt             Cohen's kappa per item kind on the doubly-annotated
-                                     overlap, raw agreement, verdict shares per split
+  verification/kappa.txt             Cohen's kappa and Gwet's AC1 per item kind on the
+                                     doubly-annotated overlap, raw agreement, verdict
+                                     shares per split
   verification/verified.csv          clip_id, kind, n_annotators, verdicts, verified, label_fix
   spotting_gt/test_gt_verified.csv   the hand-corrected test occurrences, per class/labeling
 
@@ -20,7 +21,7 @@ Annotators are told apart by export file when several files hold the same task
 """
 import argparse
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import combinations
 
 import pandas as pd
@@ -64,6 +65,20 @@ def read_exports(paths):
     return rows
 
 
+def gwet_ac1(ya, yb):
+    """Gwet's AC1 (2008) for two annotators; K = the verdicts either of them used.
+
+    Unlike Cohen's kappa it stays informative when one verdict dominates.
+    """
+    counts = Counter(ya) + Counter(yb)
+    if len(counts) < 2:
+        return float("nan")
+    pa = sum(x == y for x, y in zip(ya, yb)) / len(ya)
+    shares = [n / (2 * len(ya)) for n in counts.values()]
+    pe = sum(p * (1 - p) for p in shares) / (len(shares) - 1)
+    return (pa - pe) / (1 - pe)
+
+
 def agreement(rows, kind, rep):
     by_item = defaultdict(dict)
     for r in rows:
@@ -81,7 +96,7 @@ def agreement(rows, kind, rep):
         raw = sum(x == y for x, y in both) / len(both)
         kappa = cohen_kappa_score(ya, yb) if len(set(ya) | set(yb)) > 1 else float("nan")
         rep(f"  {a} vs {b}: {len(both):,} shared items, raw agreement {raw:.3f}, "
-            f"Cohen's kappa {kappa:.3f}")
+            f"Cohen's kappa {kappa:.3f}, Gwet's AC1 {gwet_ac1(ya, yb):.3f}")
         rep("  confusion (rows " + a + ", columns " + b + "):")
         rep("    " + pd.crosstab(pd.Series(ya, name=""), pd.Series(yb, name=""))
             .to_string().replace("\n", "\n    "))
@@ -140,18 +155,22 @@ def main():
     # ---- corrected spotting ground truth ----
     spot = [r for r in rows if r["kind"] == "spotting"]
     if spot:
+        # The word is part of the key: Whisper gives some neighbouring words the same
+        # zero-length span, and each of them has its own verdict.
         g = pd.DataFrame([{
-            "clip_id": r["clip_id"], "auto_start_sec": str(r["data"].get("auto_start_sec", "")),
+            "clip_id": r["clip_id"], "surface_form": r["data"].get("target", ""),
+            "auto_start_sec": str(r["data"].get("auto_start_sec", "")),
             "auto_end_sec": str(r["data"].get("auto_end_sec", "")),
             "present": int(r["verdict"] == "present"), "verdict": r["verdict"],
             "start_sec": r["start"], "end_sec": r["end"]} for r in spot])
-        g = g.drop_duplicates(["clip_id", "auto_start_sec", "auto_end_sec"])
+        key = ["clip_id", "auto_start_sec", "auto_end_sec", "surface_form"]
+        g = g.drop_duplicates(key)
         q = pd.read_csv(C.require(args.phase3 / "spotting_gt" / "queries.csv",
                                   "build_spotting_set.py"), dtype=str, keep_default_na=False)
         q = q[q.split == "test"].rename(columns={"start_sec": "auto_start_sec",
                                                  "end_sec": "auto_end_sec"})
         gt = q[["class", "labeling", "clip_id", "auto_start_sec", "auto_end_sec",
-                "surface_form"]].merge(g, on=["clip_id", "auto_start_sec", "auto_end_sec"])
+                "surface_form"]].merge(g, on=key)
         gt = gt[gt.verdict != "unsure"]
         has = gt.present == 1
         gt.loc[~has, ["start_sec", "end_sec"]] = None
