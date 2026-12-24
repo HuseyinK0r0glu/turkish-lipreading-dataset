@@ -100,7 +100,8 @@ annotation material (the previews carry audio): never copy `media/` into `releas
 ```powershell
 $env:LABEL_STUDIO_LOCAL_FILES_SERVING_ENABLED = "true"
 $env:LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT = "{root}"
-uvx label-studio start
+# sentry-sdk 3.x removed an option Label Studio passes at startup, hence the pin
+uvx --with "sentry-sdk<3" label-studio start
 ```
 
 One project per task file. In each project: Settings > Labeling Interface > Code, paste
