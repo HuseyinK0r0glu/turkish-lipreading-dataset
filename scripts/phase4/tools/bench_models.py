@@ -52,12 +52,12 @@ def throughput(name, cfg, device, steps=30, warmup=5) -> dict:
         torch.backends.cudnn.benchmark = True
         torch.cuda.reset_peak_memory_stats()
     model.train()
+    v, a = _inputs(cfg, B, W, device, gen)      # once: drawing it on the CPU takes ~40 ms
     for i in range(warmup + steps):
         if i == warmup:
             if device.type == "cuda":
                 torch.cuda.synchronize()
             t0 = time.time()
-        v, a = _inputs(cfg, B, W, device, gen)
         x = aug.train(v, step_generator(0, 0, i))
         with autocast(device, t["precision"]):
             out = model(x, prep_audio(a) if a is not None else None)
@@ -69,13 +69,13 @@ def throughput(name, cfg, device, steps=30, warmup=5) -> dict:
         torch.cuda.synchronize()
     train_rate = steps * B / (time.time() - t0)
     model.eval()
+    v, a = _inputs(cfg, 2 * B, W, device, gen)
     with torch.no_grad():
         for i in range(warmup + steps):
             if i == warmup:
                 if device.type == "cuda":
                     torch.cuda.synchronize()
                 t0 = time.time()
-            v, a = _inputs(cfg, 2 * B, W, device, gen)
             with autocast(device, t["precision"]):
                 model(aug.eval(v), prep_audio(a) if a is not None else None)
         if device.type == "cuda":

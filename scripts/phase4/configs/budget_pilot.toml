@@ -17,6 +17,6 @@ default = 200_000
 [estimate_clips_per_s]
 conv3d_bigru = 700
 resnet_mstcn = 220
-swinlip = 200
+swinlip = 80
 avkt = 200
-avhubert_lora = 150
+avhubert_lora = 100

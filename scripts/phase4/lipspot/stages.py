@@ -4,8 +4,8 @@
   embed  EMA checkpoint -> word embeddings + logits (train/val/test) and sliding-window
          embeddings + logits of the val/test sentences; AVKT also its native outputs
                                                                   -> embeddings/, spotting/
-  spot   prototypes, val calibration (score type, NMS radius, z-neg stats, threshold),
-         window score matrices                                     -> spotting/
+  spot   prototypes, val calibration (score type, NMS radius, z-neg stats, threshold);
+         window scores are recomputed from emb_/logits_ when needed -> spotting/
   eval   Stage A word metrics + spotting metrics on TEST for one GT kind, with null
          baselines and bootstrap CIs; ZERO model calls             -> metrics/, spotting/
 Each stage records its inputs hash in done.json and is skipped when it is unchanged.
@@ -262,13 +262,14 @@ def _load(path):
     return np.load(path).astype(np.float32)
 
 
-def _pools(ctx, run, split, gt):
+def _pools(ctx, run, split, gt, verified_shift=0.0):
     names = _eval_names(ctx, run)
     sent = ctx.sentences(split)
     inp = E.SpotInputs.make(split, sent, int(run.cfg["data"]["window"]),
                             int(run.cfg["spot"]["stride"]))
     widths = E.class_widths(ctx.words("train", run.labeling), ctx.ci(run.labeling))
-    pools = E.build_pools(gt, names, inp, widths, G.negative_weights(run.labeling, split))
+    pools = E.build_pools(gt, names, inp, widths, G.negative_weights(run.labeling, split),
+                          verified_shift)
     return inp, pools
 
 
@@ -342,9 +343,6 @@ def stage_spot(ctx, run) -> dict:
         thr = E.calibrate_val(S_val, inp_val, pools_val, run.cfg["spot"], W)
         thr.update(modality=mod, eval_classes=len(cols), W=W)
         write_json(run.dir / "spotting" / f"thresholds{sfx}.json", thr)
-        S_test, _ = _score_mats(run, "test", mod, cols, P)
-        save_fp16(run.dir / "spotting" / f"scores_val{sfx}.npy", S_val[thr["score_type"]])
-        save_fp16(run.dir / "spotting" / f"scores_test{sfx}.npy", S_test[thr["score_type"]])
         out[mod] = {k: thr[k] for k in ("score_type", "nms_radius", "threshold")}
         if run.model == "avkt":
             nat = np.load(run.dir / "spotting" / f"native_val{sfx}.npz")
@@ -393,6 +391,8 @@ def stage_eval(ctx, run, gt_kind="auto", gt_file=None) -> dict:
                 write_csv(conf, mdir / f"confusions{run.sfx(mod)}.csv")
     # ---- Stage B (spotting on test) ----
     inp_test, pools_test = _pools(ctx, run, "test", gt)
+    lead = float(spot_cfg.get("whisper_lead_frames", 0.0)) if tag != "auto" else 0.0
+    pools_lead = _pools(ctx, run, "test", gt, lead)[1] if lead else None
     gt_val = G.load("auto", "val", run.labeling, _nframes(ctx, "val"))
     inp_val, pools_val = _pools(ctx, run, "val", gt_val)
     for mod in run.mods:
@@ -411,6 +411,13 @@ def stage_eval(ctx, run, gt_kind="auto", gt_file=None) -> dict:
 
         out, det, M = E.evaluate_test(S_test, thr, inp_test, pools_test, spot_cfg, W,
                                       null_inputs=null_inputs, seed=seed)
+        if pools_lead is not None:         # same detections, verified spans on Whisper time
+            CAL.apply_stats(pools_lead, thr["stats"])
+            out["whisper_time"] = spot_evaluate(
+                pools_lead, E.smax_from(M), det, thr["threshold"],
+                tuple(spot_cfg.get("taus", (0.25, 0.5, 0.75))),
+                tuple(spot_cfg.get("hit_radii", (4, 8))), sentence_speaker=inp_test.speaker)
+            out["whisper_time"]["lead_frames"] = lead
         CAL.apply_stats(pools_test, thr["stats"])
         write_csv(E.det_table(det, pools_test, inp_test, thr["threshold"]),
                   sdir / f"detections_{tag}{sfx}.csv")

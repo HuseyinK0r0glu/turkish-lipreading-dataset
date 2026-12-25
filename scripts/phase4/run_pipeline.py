@@ -142,9 +142,12 @@ def dry_run(args, runs, abl, log):
             infer = (n_words + n_windows) * mods / (3 * rate(r.model))
             h = (0 if status == "done" else samples / rate(r.model)) / 3600 + infer / 3600
             params = _params(r)
-            ckpt_gb = params * 4 * 4 * 2 / 1e9 if r.model != "avhubert_lora" else 0.2
+            # last + last.prev (weights, EMA, two Adam moments) + best (weights, EMA)
+            ckpt_gb = params * 4 * (4 * 2 + 2) / 1e9 if r.model != "avhubert_lora" else 0.2
             dim = {"conv3d_bigru": 512, "avhubert_lora": 1024, "avkt": 512}.get(r.model, 768)
-            emb_gb = ((n_words + n_windows) * dim + (n_words + n_windows) * 500) * 2 * mods / 1e9
+            n_eval = sum((rows.get(s) or {}).get(r.labeling, 0) for s in ("val", "test"))
+            emb_gb = ((n_words + n_windows) * dim            # train logits are not stored
+                      + (n_eval + n_windows) * 500) * 2 * mods / 1e9
             total_h += h
             total_gb += ckpt_gb + emb_gb
             log(f"  {stage:6} {r.rel:52} {status:9} {samples:10,} {h:7.1f} {ckpt_gb + emb_gb:8.1f}")
@@ -285,11 +288,14 @@ def smoke(args, log) -> int:
                 problems.append(f"missing {r.rel}/{f}")
         sfx, W = r.sfx(r.mods[0]), r.cfg["data"]["window"]
         for f in (f"embeddings/train_emb{sfx}.npy", f"embeddings/prototypes{sfx}.npy",
-                  f"spotting/emb_test_W{W}{sfx}.npy", f"spotting/scores_test{sfx}.npy",
+                  f"spotting/emb_test_W{W}{sfx}.npy",
                   f"spotting/thresholds{sfx}.json", f"spotting/detections_auto{sfx}.csv"):
             if not (r.dir / f).exists():
                 problems.append(f"missing {r.rel}/{f}")
         m = read_json(r.dir / "spotting" / "metrics_verified.json", {}) or {}
+        for mod, s in (m.get("modalities") or {}).items():
+            if "whisper_time" not in s:
+                problems.append(f"{r.rel} [{mod}]: metrics_verified lacks whisper_time")
         if m.get("model_calls"):
             problems.append(f"{r.rel}: metrics_verified made {m['model_calls']} model calls")
         bar = config.budget("smoke").get("smoke_min_top1", {})

@@ -60,15 +60,18 @@ class WindowAttention(nn.Module):
         h = self.heads
         qkv = self.qkv(x).view(Bw, N, 3, h, C // h).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
+        # A 4-D mask that is contiguous in its last dim lets SDPA use its memory-efficient
+        # kernel; otherwise it silently falls back to the math kernel (same result, but
+        # 15.1 instead of 12.4 GB at batch 64, too close to the A4000's 16 GB).
         bias = self.rel_bias[self.rel_index.reshape(-1)].view(N, N, -1).permute(2, 0, 1)
+        bias = bias.contiguous().to(q.dtype)
         if mask is not None:                       # (nW,N,N) shift mask, windows batch-major
             nW = mask.shape[0]
-            add = (bias[None] + mask[:, None]).to(q.dtype)           # (nW, h, N, N)
-            q, k, v = (t.view(Bw // nW, nW, h, N, C // h) for t in (q, k, v))
-            y = F.scaled_dot_product_attention(q, k, v, attn_mask=add[None])
-            y = y.view(Bw, h, N, C // h)
+            add = bias[None] + mask[:, None].to(q.dtype)             # (nW, h, N, N)
+            add = add[None].expand(Bw // nW, -1, -1, -1, -1).reshape(Bw, h, N, N)
         else:
-            y = F.scaled_dot_product_attention(q, k, v, attn_mask=bias[None].to(q.dtype))
+            add = bias[None].expand(Bw, -1, -1, -1)
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=add)
         return self.proj(y.transpose(1, 2).reshape(Bw, N, C))
 
 

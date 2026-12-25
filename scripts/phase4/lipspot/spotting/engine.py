@@ -52,7 +52,16 @@ def smax_from(M):
     return lambda k, rows: M[np.asarray(rows, np.int64), k]
 
 
-def build_pools(gt: G.GroundTruth, names, inp: SpotInputs, widths: dict, neg_w: dict):
+def build_pools(gt: G.GroundTruth, names, inp: SpotInputs, widths: dict, neg_w: dict,
+                verified_shift: float = 0.0):
+    """verified_shift > 0 moves the hand-corrected spans that many frames EARLIER, onto the
+    Whisper time base the models were trained on; auto spans are on it already."""
+    def span(a, b, verified, n):
+        if not (verified and verified_shift):
+            return a, b
+        a = max(0.0, a - verified_shift)
+        return a, min(float(n), max(a + 1.0, b - verified_shift))
+
     pools = []
     allowed = set(gt.classes)
     for name in names:
@@ -61,7 +70,7 @@ def build_pools(gt: G.GroundTruth, names, inp: SpotInputs, widths: dict, neg_w: 
                                    width=widths.get(name, 11.0)))
             continue
         pos, neg = gt.pool(name)
-        g = {inp.row_of[c]: [(a, b) for a, b, _ in occ]
+        g = {inp.row_of[c]: [span(a, b, ver, inp.n_frames[inp.row_of[c]]) for a, b, ver in occ]
              for c, occ in gt.positives.get(name, {}).items() if c in inp.row_of}
         ign = {inp.row_of[c]: occ for c, occ in gt.ignore.get(name, {}).items()
                if c in inp.row_of}

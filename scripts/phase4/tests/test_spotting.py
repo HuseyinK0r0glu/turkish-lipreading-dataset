@@ -302,6 +302,21 @@ class GroundTruthKinds(unittest.TestCase):
         self.assertFalse(gt.provisional)
         self.assertNotEqual(gt.sha256, G.load("auto", "test", "lemma", self.n).sha256)
 
+    def test_verified_shift_moves_only_corrected_spans(self):
+        from types import SimpleNamespace
+        from lipspot.spotting.engine import build_pools
+        gt = G.load("verified", "test", "lemma", self.n)
+        row = {c: i for i, c in enumerate(self.n)}
+        inp = SimpleNamespace(row_of=row, n_frames=np.full(len(row), 50))
+        plain = build_pools(gt, ["ev"], inp, {}, {})[0].gt
+        moved = build_pools(gt, ["ev"], inp, {}, {}, verified_shift=3.5)[0].gt
+        self.assertEqual(plain[row["A"]], [(12, 22)])
+        self.assertEqual(moved[row["A"]], [(8.5, 18.5)])    # corrected: onto Whisper time
+        for c in "CDE":                                     # auto spans are on it already
+            self.assertEqual(moved[row[c]], plain[row[c]])
+        early = build_pools(gt, ["ev"], inp, {}, {}, verified_shift=30.0)[0].gt[row["A"]]
+        self.assertEqual(early, [(0.0, 1.0)])               # clamped to the clip, never empty
+
     def test_verified_only(self):
         gt = G.load("verified-only", "test", "lemma", self.n)
         self.assertEqual(gt.classes, ["ev"])                # 'su' has no verified rows

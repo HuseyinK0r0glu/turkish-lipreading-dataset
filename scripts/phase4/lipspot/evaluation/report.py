@@ -99,6 +99,8 @@ def spotting_table(runs, tag):
                     for k, v in (s.get("null") or {}).items():
                         row[f"null_{k}_macro_ap"] = v["sentence"]["macro_ap"]
                         row[f"null_{k}_map@0.5"] = v["localisation"]["0.5"]["map"]
+                    for t, L in s.get("whisper_time", {}).get("localisation", {}).items():
+                        row[f"map@{t}_whisper_time"] = L["map"]
                     row["ap_vs_random_null"] = s.get("macro_ap_vs_random_null")
                     if "bootstrap" in s:
                         row["macro_ap_ci95"] = s["bootstrap"]["macro_ap_ci95"]
@@ -337,7 +339,8 @@ def build(root=None, tags=("auto", "verified", "verified-only"), log=print) -> d
                _md(s[s.headline] if not s.empty else s,
                    [c for c in ["run", "path", "macro_ap", "macro_ap_reweighted",
                                 "null_random_scores_macro_ap", "null_shuffled_prototypes_macro_ap",
-                                "ap_vs_random_null", "map@0.5", "oracle@0.5", "f1@0.5",
+                                "ap_vs_random_null", "map@0.5", "map@0.5_whisper_time",
+                                "oracle@0.5", "f1@0.5",
                                 "hit_ap@4"] if c in s.columns] if not s.empty else None),
                "", f"## Stage C: ablations, GT `{t}`", "",
                _md(abl[t], [c for c in ["ablation", "arm", "model", "seed", "modality_eval",
@@ -351,6 +354,10 @@ def build(root=None, tags=("auto", "verified", "verified-only"), log=print) -> d
     md += ["## Caveats", "",
            "- Labels are audio-derived (Whisper): A-only results of the AV models are close to "
            "a ceiling, not lip reading; V-only is their headline.",
+           "- Whisper word times run about 3.5 frames early, and training windows are centred on "
+           "them. On a verified GT every model therefore localises early by that constant: "
+           "`map@0.5` includes this penalty, `map@0.5_whisper_time` removes it (verified spans "
+           "moved back by `spot.whisper_lead_frames`). Sentence-level AP is not affected.",
            "- The sync ablation can only TIGHTEN Phase 2's gates (words under 2.5 were dropped).",
            "- Prototype spotting has no background model; false positives are expected.",
            "- `oracle_on_test` thresholds are not operating points.", ""]

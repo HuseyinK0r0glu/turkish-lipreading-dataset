@@ -59,6 +59,9 @@ hit_radii = [4, 8]
 bootstrap = 1000
 seed = 2026
 null_repeats = 5
+whisper_lead_frames = 3.5   # Whisper word times run ~0.14 s early (Phase 3 verification). With
+                            # a verified GT, eval ALSO scores with the corrected spans moved
+                            # back by this much (`whisper_time`); the main numbers stay as is
 threshold_grid = 400
 
 [ablation]

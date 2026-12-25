@@ -526,6 +526,22 @@ sinusoidal positions (`model.positions = "none"` drops them, as the paper does n
 any), word-clip training and modality dropout (a dropped branch's logits are zeroed before
 the fusion layer).
 
+### 2026-12-25 — changes after Phase 3 closed, before the first real run
+
+1. **Whisper time shift.** The Phase 3 verification showed Whisper word times ~3.5 frames
+   early (median centre shift 3.75 over 5,137 verified rows; 3.5 maximises the overlap).
+   Eval on `verified` / `verified-only` additionally scores with the corrected spans moved
+   back by `spot.whisper_lead_frames = 3.5`. The headline metrics are unchanged. The key is
+   in `[spot]`, which is hashed, so it had to be fixed before training.
+2. **SwinLip attention** passes a contiguous 4-D mask, so PyTorch uses the memory-efficient
+   kernel: same output, 12.4 instead of 15.1 GB at batch 64 on the 16 GB card.
+3. **Score matrices are not persisted** (§3.1 `scores_{val,test}.npy`): nothing read them,
+   and they are recomputed from the stored embeddings / logits. Saves ~27 GB.
+4. **`bench_models.py`** no longer times the CPU generation of its synthetic input, and the
+   dry-run estimates for SwinLip / AV-HuBERT are 80 / 100 clips/s instead of 200 / 150.
+5. Evaluable classes are 333 surface / 477 lemma (§5.1.4 says 352 / 494, from before the
+   small-face rows were dropped).
+
 ### 2026-12-01 — smaller implementation notes (not material; recorded for the review)
 
 1. **Blueprint additions.** `lipspot/stages.py` holds the per-run stage functions (train /
